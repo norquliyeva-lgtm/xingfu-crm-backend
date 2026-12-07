@@ -76,6 +76,10 @@ function getFirestore() {
       initializeApp({ credential });
     }
     firestore = getFirestoreInstance();
+    // Lead ma'lumotida ba'zi maydonlar (masalan meta.fbc, meta.fbp) test paytida
+    // bo'sh/undefined bo'lishi mumkin — Firestore buni rad etadi, shuning uchun
+    // bunday maydonlarni xato bermasdan e'tiborsiz qoldirishni yoqamiz.
+    firestore.settings({ ignoreUndefinedProperties: true });
     console.log("[firebase] Firestore'ga muvaffaqiyatli ulanildi.");
   } catch (err) {
     console.error(

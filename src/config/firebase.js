@@ -39,7 +39,14 @@ let initTried = false;
 function buildCredential(admin) {
   const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (rawJson) {
+    console.log("[firebase][diag] FIREBASE_SERVICE_ACCOUNT_JSON uzunligi:", rawJson.length);
     const serviceAccount = JSON.parse(rawJson); // xato bo'lsa tashqi catch ushlaydi
+    console.log("[firebase][diag] JSON.parse OK. Kalitlar:", Object.keys(serviceAccount).join(", "));
+    console.log(
+      "[firebase][diag] private_key mavjudmi:",
+      typeof serviceAccount.private_key,
+      serviceAccount.private_key ? serviceAccount.private_key.length : "YO'Q"
+    );
     return admin.credential.cert(serviceAccount);
   }
   if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
@@ -64,8 +71,14 @@ function getFirestore() {
   try {
     // eslint-disable-next-line global-require
     const admin = require("firebase-admin");
+    console.log(
+      "[firebase][diag] admin.apps turi:",
+      typeof admin.apps,
+      Array.isArray(admin.apps) ? "array, uzunligi=" + admin.apps.length : admin.apps
+    );
     if (!admin.apps.length) {
       const credential = buildCredential(admin);
+      console.log("[firebase][diag] credential qurildi, initializeApp chaqirilmoqda...");
       admin.initializeApp({ credential });
     }
     firestore = admin.firestore();
@@ -76,6 +89,7 @@ function getFirestore() {
         "GOOGLE_APPLICATION_CREDENTIALS qiymatini tekshiring):",
       err.message
     );
+    console.error("[firebase][diag] STACK:", err.stack);
     firestore = null;
   }
   return firestore;

@@ -79,4 +79,11 @@ async function updateLead(id, patch) {
   leads[idx] = { ...leads[idx], ...patch };
   await writeAll(leads);
   await writeToFirestore(id, patch);
-  return
+  return leads[idx];
+}
+
+async function getAllLeads() {
+  return readAll();
+}
+
+module.exports = { addLead, updateLead, getAllLeads };

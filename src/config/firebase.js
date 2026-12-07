@@ -33,24 +33,26 @@
  * yozilmaydi: leadlar mahalliy data/leads.json fayliga saqlanadi va backend
  * shu haqda ogohlantirib turadi.
  */
+/**
+ * MUHIM: firebase-admin v10+ (hozir v14) "modular" API'ga o'tgan — eski
+ * `const admin = require("firebase-admin"); admin.initializeApp()` uslubi
+ * endi ishlamaydi (admin.apps undefined bo'lib chiqadi). Shuning uchun aniq
+ * kichik modullardan import qilamiz: firebase-admin/app va firebase-admin/firestore.
+ */
+const { initializeApp, cert, applicationDefault, getApps } = require("firebase-admin/app");
+const { getFirestore: getFirestoreInstance } = require("firebase-admin/firestore");
+
 let firestore = null;
 let initTried = false;
 
-function buildCredential(admin) {
+function buildCredential() {
   const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (rawJson) {
-    console.log("[firebase][diag] FIREBASE_SERVICE_ACCOUNT_JSON uzunligi:", rawJson.length);
     const serviceAccount = JSON.parse(rawJson); // xato bo'lsa tashqi catch ushlaydi
-    console.log("[firebase][diag] JSON.parse OK. Kalitlar:", Object.keys(serviceAccount).join(", "));
-    console.log(
-      "[firebase][diag] private_key mavjudmi:",
-      typeof serviceAccount.private_key,
-      serviceAccount.private_key ? serviceAccount.private_key.length : "YO'Q"
-    );
-    return admin.credential.cert(serviceAccount);
+    return cert(serviceAccount);
   }
   if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-    return admin.credential.applicationDefault();
+    return applicationDefault();
   }
   return null; // ikkalasi ham yo'q
 }
@@ -69,19 +71,11 @@ function getFirestore() {
   }
 
   try {
-    // eslint-disable-next-line global-require
-    const admin = require("firebase-admin");
-    console.log(
-      "[firebase][diag] admin.apps turi:",
-      typeof admin.apps,
-      Array.isArray(admin.apps) ? "array, uzunligi=" + admin.apps.length : admin.apps
-    );
-    if (!admin.apps.length) {
-      const credential = buildCredential(admin);
-      console.log("[firebase][diag] credential qurildi, initializeApp chaqirilmoqda...");
-      admin.initializeApp({ credential });
+    if (!getApps().length) {
+      const credential = buildCredential();
+      initializeApp({ credential });
     }
-    firestore = admin.firestore();
+    firestore = getFirestoreInstance();
     console.log("[firebase] Firestore'ga muvaffaqiyatli ulanildi.");
   } catch (err) {
     console.error(
@@ -89,7 +83,6 @@ function getFirestore() {
         "GOOGLE_APPLICATION_CREDENTIALS qiymatini tekshiring):",
       err.message
     );
-    console.error("[firebase][diag] STACK:", err.stack);
     firestore = null;
   }
   return firestore;

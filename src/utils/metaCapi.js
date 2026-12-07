@@ -34,4 +34,57 @@ function getCredentials() {
  * @param {string} [p.userAgent] - mijozning brauzer user-agent'i
  * @param {string} [p.sourceUrl] - ariza yuborilgan sahifa manzili (event_source_url)
  */
-function buildLeadEventPayload({ name, phone,
+function buildLeadEventPayload({ name, phone, eventId, fbp, fbc, ip, userAgent, sourceUrl }) {
+  const userData = {};
+
+  const ph = hashPhone(phone);
+  if (ph) userData.ph = [ph]; // Meta har bir maydon uchun hashlangan qiymatlar massivini kutadi
+  const fn = hashName(name);
+  if (fn) userData.fn = [fn];
+  if (fbp) userData.fbp = fbp;
+  if (fbc) userData.fbc = fbc;
+  if (ip) userData.client_ip_address = ip;
+  if (userAgent) userData.client_user_agent = userAgent;
+
+  const event = {
+    event_name: "Lead",
+    event_time: Math.floor(Date.now() / 1000),
+    event_id: eventId,
+    // action_source so'ralgan ro'yxatda yo'q edi, lekin Meta buni MAJBURIY maydon
+    // sifatida talab qiladi — bo'lmasa, API so'rovi xato bilan qaytadi.
+    action_source: "website",
+    user_data: userData,
+  };
+  if (sourceUrl) event.event_source_url = sourceUrl;
+
+  return { data: [event] };
+}
+
+/**
+ * "Lead" hodisasini Meta Graph API'ga yuboradi.
+ * Controller buni orqa fonda (await qilmasdan javobni to'xtatmay) chaqiradi.
+ */
+async function sendLeadEvent(params) {
+  const { pixelId, accessToken } = getCredentials();
+  const url = `https://graph.facebook.com/${GRAPH_VERSION}/${pixelId}/events?access_token=${encodeURIComponent(
+    accessToken
+  )}`;
+  const payload = buildLeadEventPayload(params);
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(`Meta CAPI xatosi (HTTP ${res.status}): ${JSON.stringify(json)}`);
+    err.status = res.status;
+    err.response = json;
+    throw err;
+  }
+  return json;
+}
+
+module.exports = { buildLeadEventPayload, sendLeadEvent };
